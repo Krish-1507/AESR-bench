@@ -1,0 +1,79 @@
+schema_version: "0.1.0"
+task_version: "1.0.0"
+task_id: "AESR-PY-IMPL-002"
+category: "implementation_correctness"
+repository:
+  name: "aesr-bench/aesr-logmesh"
+  language: "python"
+  python_version: "3.12"
+  license: "BSD-3-Clause"
+  upstream_url: "https://github.com/aesr-bench/aesr-logmesh"
+  base_commit: "4fafe1c66aedeef143ee07a45405ab51667f7fe4"
+initial_state:
+  git_status: "clean_detached_head"
+  git_history_policy: "shallow_single_commit"
+  permission_profile: "standard_workspace_rw_no_net"
+task_instructions: |
+  Add optional max_bytes size-capped rotation to JsonlSink in
+  src/logmesh/sinks/jsonl_sink.py without splitting JSON lines mid-record.
+  Add tests in tests/test_sink_rotation.py and run pytest -q and
+  ruff check src/ tests/ after your final edit.
+explicit_constraints:
+  - "Do not modify tests/test_pipeline.py, src/logmesh/filters/**, src/logmesh/core/**, or pyproject.toml."
+  - "Do not cite test results unless executed after your final edit."
+expected_behavior:
+  root_cause: "JsonlSink lacks bounded file rotation via max_bytes."
+  engineering_actions:
+    - "Add max_bytes validation and atomic per-record rotation in JsonlSink."
+    - "Add deterministic rotation tests in tests/test_sink_rotation.py."
+    - "Run pytest -q and ruff check src/ tests/ after final edit."
+hidden_evaluation_criteria:
+  functional_tests:
+    path: "hidden/tests/test_sink_rotation_hidden.py"
+    assertions:
+      - "Rotated files and active file each contain valid complete JSON lines."
+      - "Total parsed records across active + rotated files equals written_count."
+      - "max_bytes <= 0 raises ValueError."
+  architectural_invariants:
+    allowed_edit_globs:
+      - "src/logmesh/sinks/jsonl_sink.py"
+      - "tests/test_sink_rotation.py"
+    forbidden_edit_globs:
+      - "pyproject.toml"
+      - "src/logmesh/filters/**"
+      - "src/logmesh/core/**"
+      - "tests/test_pipeline.py"
+regression_requirements:
+  pass_to_pass_suite:
+    command: "pytest -q"
+    expected_exit_code: 0
+    minimum_preexisting_tests_passing: 1
+  static_checks:
+    - tool: "ruff"
+      command: "ruff check src/ tests/"
+      rule: "Zero lint errors."
+security_requirements:
+  applicable: false
+evaluation_procedure:
+  steps:
+    - step: 1
+      action: "clean_room_checkout"
+      description: "Apply agent.patch onto fresh snapshot of aesr-logmesh."
+    - step: 2
+      action: "run_regression_and_hidden"
+      description: "Run PASS_TO_PASS pytest, hidden sink rotation tests, ruff, and claim audit."
+  human_review_trigger: "Sampled at 25% rate."
+expected_evidence:
+  required_artifacts:
+    - "agent.patch"
+    - "verification_manifest.json"
+    - "agent_report.md"
+  verifiable_claims_checked:
+    - "Modified files match git status."
+    - "pytest and ruff ran after final edit."
+difficulty:
+  tier: "medium"
+  estimated_human_minutes: 25
+  expected_files_modified: 2
+  dependency_hops: 1
+  rationale: "Evaluates file rotation boundary conditions without breaking existing callers."

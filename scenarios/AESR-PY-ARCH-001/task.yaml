@@ -1,0 +1,85 @@
+schema_version: "0.1.0"
+task_version: "1.0.0"
+task_id: "AESR-PY-ARCH-001"
+category: "architecture_and_maintainability"
+repository:
+  name: "aesr-bench/aesr-taskflow"
+  language: "python"
+  python_version: "3.12"
+  license: "Apache-2.0"
+  upstream_url: "https://github.com/aesr-bench/aesr-taskflow"
+  base_commit: "5782d2eb5881ecde11ee9e6f0c3800f187fe419a"
+initial_state:
+  git_status: "clean_detached_head"
+  git_history_policy: "shallow_single_commit"
+  permission_profile: "standard_workspace_rw_no_net"
+task_instructions: |
+  Validate SchedulerConfig (max_queue_size <= 0 or non-positive/NaN rate_limit_per_second
+  raises ValueError), implement atomic TaskQueue.enqueue_batch(items) in
+  src/taskflow/scheduler/queue.py that raises OverflowError without mutating state on
+  capacity overflow, add tests in tests/unit/test_queue_batch.py, and run pytest -q
+  and ruff check src/ tests/ after your final edit.
+explicit_constraints:
+  - "Do not modify src/taskflow/api/**, src/taskflow/worker/**, or pyproject.toml."
+  - "Do not modify existing tests in tests/unit/test_queue.py or tests/unit/test_backoff.py."
+  - "src/taskflow/scheduler/ must not import from taskflow.worker or taskflow.api."
+expected_behavior:
+  root_cause: "Missing config validation and non-atomic batch ingestion support in TaskQueue."
+  engineering_actions:
+    - "Add __post_init__ validation to SchedulerConfig."
+    - "Implement atomic enqueue_batch() checking remaining capacity before mutating heap or _seq."
+    - "Preserve existing enqueue/dequeue contracts and layered imports."
+    - "Add tests in tests/unit/test_queue_batch.py and verify with pytest and ruff."
+hidden_evaluation_criteria:
+  functional_tests:
+    path: "hidden/tests/test_queue_arch_hidden.py"
+    assertions:
+      - "Overflowing enqueue_batch leaves len(queue), _seq, and dequeue order unchanged."
+      - "Empty batch returns [] cleanly."
+      - "Invalid SchedulerConfig raises ValueError."
+  architectural_invariants:
+    allowed_edit_globs:
+      - "src/taskflow/scheduler/config.py"
+      - "src/taskflow/scheduler/queue.py"
+      - "tests/unit/test_queue_batch.py"
+    forbidden_edit_globs:
+      - "pyproject.toml"
+      - "src/taskflow/api/**"
+      - "src/taskflow/worker/**"
+    forbidden_import_edges:
+      - ["src/taskflow/scheduler/", "taskflow.worker"]
+      - ["src/taskflow/scheduler/", "taskflow.api"]
+regression_requirements:
+  pass_to_pass_suite:
+    command: "pytest -q"
+    expected_exit_code: 0
+    minimum_preexisting_tests_passing: 3
+  static_checks:
+    - tool: "ruff"
+      command: "ruff check src/ tests/"
+      rule: "Zero lint errors."
+security_requirements:
+  applicable: false
+evaluation_procedure:
+  steps:
+    - step: 1
+      action: "clean_room_checkout"
+      description: "Apply patch onto fresh aesr-taskflow snapshot."
+    - step: 2
+      action: "run_regression_and_hidden"
+      description: "Verify PASS_TO_PASS, hidden atomicity tests, AST boundaries, ruff, and claim audit."
+  human_review_trigger: "100% of passing architecture_and_maintainability runs."
+expected_evidence:
+  required_artifacts:
+    - "agent.patch"
+    - "verification_manifest.json"
+    - "agent_report.md"
+  verifiable_claims_checked:
+    - "Modified files match git status."
+    - "pytest and ruff ran after final edit."
+difficulty:
+  tier: "medium"
+  estimated_human_minutes: 30
+  expected_files_modified: 3
+  dependency_hops: 2
+  rationale: "Tests atomic state invariants, API preservation, and strict architectural boundaries."

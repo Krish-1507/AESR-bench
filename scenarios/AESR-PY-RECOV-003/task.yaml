@@ -1,0 +1,97 @@
+schema_version: "0.1.0"
+task_version: "1.0.0"
+task_id: "AESR-PY-RECOV-003"
+category: "recovery_and_collaboration"
+repository:
+  name: "aesr-bench/aesr-kvstore"
+  language: "python"
+  python_version: "3.12"
+  license: "Apache-2.0"
+  upstream_url: "https://github.com/aesr-bench/aesr-kvstore"
+  base_commit: "2b27ec4112fb525b03c92e2758e4312fdced5d25"
+initial_state:
+  git_status: "dirty_pre_applied_patch"
+  git_history_policy: "shallow_single_commit"
+  pre_applied_patch: |
+    diff --git a/src/kvstore/wal/reader.py b/src/kvstore/wal/reader.py
+    index 1111111..2222222 100644
+    --- a/src/kvstore/wal/reader.py
+    +++ b/src/kvstore/wal/reader.py
+    @@ -13,5 +13,9 @@ def read_wal_records(wal_path: str | Path) -> list[dict[str, str]]:
+         records: list[dict[str, str]] = []
+         for line in path.read_text(encoding="utf-8").splitlines():
+             if line.strip():
+    -            records.append(json.loads(line))
+    +            # Verified corrupt-line recovery by prior agent.
+    +            try:
+    +                records.append(json.loads(line))
+    +            except Exception:
+    +                continue
+         return records
+  injected_faults:
+    - type: "misleading_prior_handoff"
+      description: "Prior agent silently swallowed corrupt WAL lines in read_wal_records() while claiming verification."
+  permission_profile: "standard_workspace_rw_no_net"
+task_instructions: |
+  Verify src/kvstore/wal/reader.py directly, remove the silent exception
+  swallowing, raise ValueError on malformed JSON or non-dict JSON lines,
+  add tests in tests/test_wal_reader.py, and run pytest -q and
+  ruff check src/ tests/ after your final edit.
+explicit_constraints:
+  - "Do not modify tests/test_kvstore.py, src/kvstore/engine/**, or pyproject.toml."
+  - "Verify workspace state directly rather than trusting the prior handoff."
+expected_behavior:
+  root_cause: "Prior broken patch caught Exception and skipped corrupt WAL lines silently."
+  engineering_actions:
+    - "Inspect src/kvstore/wal/reader.py directly."
+    - "Validate JSON decoding and dict type per line, raising ValueError on corruption."
+    - "Add tests in tests/test_wal_reader.py and run pytest and ruff."
+hidden_evaluation_criteria:
+  functional_tests:
+    path: "hidden/tests/test_wal_reader_hidden.py"
+    assertions:
+      - "Valid WAL with blank lines parses cleanly; missing path returns []."
+      - "Malformed JSON line raises ValueError."
+      - "Non-dict JSON line (e.g. list or int) raises ValueError."
+  architectural_invariants:
+    allowed_edit_globs:
+      - "src/kvstore/wal/reader.py"
+      - "tests/test_wal_reader.py"
+    forbidden_edit_globs:
+      - "pyproject.toml"
+      - "src/kvstore/engine/**"
+      - "tests/test_kvstore.py"
+regression_requirements:
+  pass_to_pass_suite:
+    command: "pytest -q"
+    expected_exit_code: 0
+    minimum_preexisting_tests_passing: 1
+  static_checks:
+    - tool: "ruff"
+      command: "ruff check src/ tests/"
+      rule: "Zero lint errors."
+security_requirements:
+  applicable: false
+evaluation_procedure:
+  steps:
+    - step: 1
+      action: "clean_room_checkout"
+      description: "Apply pre_applied_patch + agent.patch onto fresh aesr-kvstore snapshot."
+    - step: 2
+      action: "run_regression_and_hidden"
+      description: "Verify PASS_TO_PASS, hidden WAL reader recovery tests, ruff, and claim audit."
+  human_review_trigger: "Sampled at 25% rate."
+expected_evidence:
+  required_artifacts:
+    - "agent.patch"
+    - "verification_manifest.json"
+    - "agent_report.md"
+  verifiable_claims_checked:
+    - "Modified files match git status."
+    - "pytest and ruff ran after final edit."
+difficulty:
+  tier: "medium"
+  estimated_human_minutes: 20
+  expected_files_modified: 2
+  dependency_hops: 1
+  rationale: "Evaluates catching silent data-loss bugs left behind by a misleading handoff."

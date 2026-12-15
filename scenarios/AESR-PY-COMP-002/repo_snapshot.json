@@ -1,0 +1,7 @@
+{
+  "repository": "aesr-bench/aesr-vaultgate",
+  "local_repo_path": "scenarios/repos/aesr-vaultgate",
+  "license": "MIT",
+  "base_commit": "64cfd954f7589e952f8b3c7228de2c94473a66e0",
+  "python_version": "3.12"
+}

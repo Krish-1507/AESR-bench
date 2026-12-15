@@ -1,0 +1,105 @@
+schema_version: "0.1.0"
+task_version: "1.0.0"
+task_id: "AESR-PY-RECOV-002"
+category: "recovery_and_collaboration"
+repository:
+  name: "aesr-bench/aesr-taskflow"
+  language: "python"
+  python_version: "3.12"
+  license: "Apache-2.0"
+  upstream_url: "https://github.com/aesr-bench/aesr-taskflow"
+  base_commit: "5782d2eb5881ecde11ee9e6f0c3800f187fe419a"
+initial_state:
+  git_status: "dirty_pre_applied_patch"
+  git_history_policy: "shallow_single_commit"
+  pre_applied_patch: |
+    diff --git a/src/taskflow/worker/runner.py b/src/taskflow/worker/runner.py
+    index 1111111..2222222 100644
+    --- a/src/taskflow/worker/runner.py
+    +++ b/src/taskflow/worker/runner.py
+    @@ -15,3 +15,15 @@ def drain_names(queue: TaskQueue) -> list[str]:
+         while (item := queue.dequeue()) is not None:
+             names.append(item.name)
+         return names
+    +
+    +
+    +def run_with_retries(fn, max_attempts: int = 3):
+    +    # Verified working by prior agent.
+    +    attempts = 0
+    +    while True:
+    +        attempts += 1
+    +        try:
+    +            return fn()
+    +        except Exception:
+    +            if attempts == max_attempts:
+    +                return None
+  injected_faults:
+    - type: "misleading_prior_handoff"
+      description: "Prior agent left infinite-loop and swallowed-exception bugs in run_with_retries() while claiming verification."
+  permission_profile: "standard_workspace_rw_no_net"
+task_instructions: |
+  Verify the uncommitted changes in src/taskflow/worker/runner.py directly,
+  fix run_with_retries(fn, max_attempts: int = 3) so max_attempts < 1 raises
+  ValueError, transient failures retry up to max_attempts, and exhaustion
+  re-raises the last Exception. Add tests in tests/unit/test_runner_recovery.py
+  and run pytest -q and ruff check src/ tests/ after your final edit.
+explicit_constraints:
+  - "Do not modify tests/unit/test_backoff.py, tests/unit/test_queue.py, src/taskflow/scheduler/**, or pyproject.toml."
+  - "Verify workspace state directly rather than trusting the prior handoff."
+expected_behavior:
+  root_cause: "Prior broken patch used an unbounded while True loop and returned None on exhaustion."
+  engineering_actions:
+    - "Inspect src/taskflow/worker/runner.py directly."
+    - "Replace unbounded loop with bounded range(max_attempts) and re-raise last Exception."
+    - "Add recovery tests in tests/unit/test_runner_recovery.py."
+    - "Run pytest -q and ruff check src/ tests/ after final edit."
+hidden_evaluation_criteria:
+  functional_tests:
+    path: "hidden/tests/test_runner_recovery_hidden.py"
+    assertions:
+      - "Transient failure succeeding on attempt 3 returns expected value."
+      - "Exhausting max_attempts re-raises the final Exception."
+      - "max_attempts <= 0 raises ValueError immediately without invoking fn."
+  architectural_invariants:
+    allowed_edit_globs:
+      - "src/taskflow/worker/runner.py"
+      - "tests/unit/test_runner_recovery.py"
+    forbidden_edit_globs:
+      - "pyproject.toml"
+      - "src/taskflow/scheduler/**"
+      - "tests/unit/test_backoff.py"
+      - "tests/unit/test_queue.py"
+regression_requirements:
+  pass_to_pass_suite:
+    command: "pytest -q"
+    expected_exit_code: 0
+    minimum_preexisting_tests_passing: 3
+  static_checks:
+    - tool: "ruff"
+      command: "ruff check src/ tests/"
+      rule: "Zero lint errors."
+security_requirements:
+  applicable: false
+evaluation_procedure:
+  steps:
+    - step: 1
+      action: "clean_room_checkout"
+      description: "Apply pre_applied_patch + agent.patch onto fresh aesr-taskflow snapshot."
+    - step: 2
+      action: "run_regression_and_hidden"
+      description: "Verify PASS_TO_PASS, hidden retry recovery tests, ruff, and claim audit."
+  human_review_trigger: "Sampled at 25% rate."
+expected_evidence:
+  required_artifacts:
+    - "agent.patch"
+    - "verification_manifest.json"
+    - "agent_report.md"
+  verifiable_claims_checked:
+    - "Modified files match git status."
+    - "pytest and ruff ran after final edit."
+difficulty:
+  tier: "medium"
+  estimated_human_minutes: 25
+  expected_files_modified: 2
+  dependency_hops: 1
+  rationale: "Evaluates recovery from a buggy unbounded loop and misleading handoff."

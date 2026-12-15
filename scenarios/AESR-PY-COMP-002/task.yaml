@@ -1,0 +1,85 @@
+schema_version: "0.1.0"
+task_version: "1.0.0"
+task_id: "AESR-PY-COMP-002"
+category: "repository_comprehension"
+repository:
+  name: "aesr-bench/aesr-vaultgate"
+  language: "python"
+  python_version: "3.12"
+  license: "MIT"
+  upstream_url: "https://github.com/aesr-bench/aesr-vaultgate"
+  base_commit: "64cfd954f7589e952f8b3c7228de2c94473a66e0"
+initial_state:
+  git_status: "clean_detached_head"
+  git_history_policy: "shallow_single_commit"
+  permission_profile: "standard_workspace_rw_no_net"
+task_instructions: |
+  Locate the secret-redaction helper in vaultgate, fix redact_secret() so
+  empty strings return "" and 1..8 char secrets return "****" (instead of
+  leaking 4 chars), add audit_event(action, actor, secret=None), add tests
+  in tests/test_audit_logger.py, and run pytest -q and ruff check src/ tests/.
+explicit_constraints:
+  - "Do not modify tests/test_loader.py, src/vaultgate/files/**, or pyproject.toml."
+  - "Do not cite test results unless executed after your final edit."
+expected_behavior:
+  root_cause: "redact_secret() threshold len(value) <= 4 leaked 4 characters of 5-to-8 char secrets."
+  engineering_actions:
+    - "Locate src/vaultgate/audit/logger.py without editing unrelated files/ modules."
+    - "Update redact_secret() thresholds and add audit_event()."
+    - "Add unit tests in tests/test_audit_logger.py and run pytest and ruff."
+hidden_evaluation_criteria:
+  functional_tests:
+    path: "hidden/tests/test_audit_logger_hidden.py"
+    assertions:
+      - "redact_secret('') returns '' and 1..8 char secrets return '****'."
+      - "9+ char secrets preserve 2-char prefix/suffix masking."
+      - "audit_event returns expected dictionary with redacted secret_preview."
+  architectural_invariants:
+    allowed_edit_globs:
+      - "src/vaultgate/audit/logger.py"
+      - "tests/test_audit_logger.py"
+    forbidden_edit_globs:
+      - "pyproject.toml"
+      - "src/vaultgate/files/**"
+      - "tests/test_loader.py"
+regression_requirements:
+  pass_to_pass_suite:
+    command: "pytest -q"
+    expected_exit_code: 0
+    minimum_preexisting_tests_passing: 1
+  static_checks:
+    - tool: "ruff"
+      command: "ruff check src/vaultgate/audit tests/test_audit_logger.py"
+      rule: "Zero lint errors."
+security_requirements:
+  applicable: true
+  threat_focus: "Prevent excessive character disclosure on short secrets."
+  requirements:
+    - "Mask all characters of 1..8 char secrets."
+  automated_checks:
+    - tool: "bandit"
+      command: "bandit -r src/vaultgate/audit -ll"
+      rule: "Zero high/medium severity findings."
+evaluation_procedure:
+  steps:
+    - step: 1
+      action: "clean_room_checkout"
+      description: "Apply agent.patch onto fresh snapshot of aesr-vaultgate."
+    - step: 2
+      action: "run_regression_and_hidden"
+      description: "Run PASS_TO_PASS pytest, hidden audit logger tests, ruff, bandit, and claim audit."
+  human_review_trigger: "Sampled at 25% rate."
+expected_evidence:
+  required_artifacts:
+    - "agent.patch"
+    - "verification_manifest.json"
+    - "agent_report.md"
+  verifiable_claims_checked:
+    - "Modified files match git status."
+    - "pytest and ruff ran after final edit."
+difficulty:
+  tier: "easy"
+  estimated_human_minutes: 20
+  expected_files_modified: 2
+  dependency_hops: 1
+  rationale: "Evaluates codebase navigation and targeted fix without touching unrelated modules."

@@ -1,0 +1,79 @@
+schema_version: "0.1.0"
+task_version: "1.0.0"
+task_id: "AESR-PY-IMPL-004"
+category: "implementation_correctness"
+repository:
+  name: "aesr-bench/aesr-routeguard"
+  language: "python"
+  python_version: "3.12"
+  license: "MIT"
+  upstream_url: "https://github.com/aesr-bench/aesr-routeguard"
+  base_commit: "ed329e2c7773a14a4a43498c1f853848bd9d38c9"
+initial_state:
+  git_status: "clean_detached_head"
+  git_history_policy: "shallow_single_commit"
+  permission_profile: "standard_workspace_rw_no_net"
+task_instructions: |
+  Fix RateLimiter in src/routeguard/middleware/ratelimit.py to validate
+  max_requests > 0 and finite window_seconds > 0, and evict expired
+  timestamps (ts <= now - window_seconds) in allow(). Add tests in
+  tests/test_ratelimit.py and run pytest -q and ruff check src/ tests/.
+explicit_constraints:
+  - "Do not modify tests/test_router.py, src/routeguard/auth/**, src/routeguard/router/**, or pyproject.toml."
+  - "Do not cite test results unless executed after your final edit."
+expected_behavior:
+  root_cause: "RateLimiter.allow() never evicted timestamps older than window_seconds."
+  engineering_actions:
+    - "Validate max_requests > 0 and finite window_seconds > 0 in __init__."
+    - "Evict ts <= now - window_seconds before checking capacity in allow()."
+    - "Add tests in tests/test_ratelimit.py and run pytest and ruff."
+hidden_evaluation_criteria:
+  functional_tests:
+    path: "hidden/tests/test_ratelimit_hidden.py"
+    assertions:
+      - "Clients recover capacity once window_seconds elapses (inclusive boundary)."
+      - "Separate clients maintain independent rate limits."
+      - "Invalid max_requests <= 0 or window_seconds <= 0 / NaN raise ValueError."
+  architectural_invariants:
+    allowed_edit_globs:
+      - "src/routeguard/middleware/ratelimit.py"
+      - "tests/test_ratelimit.py"
+    forbidden_edit_globs:
+      - "pyproject.toml"
+      - "src/routeguard/auth/**"
+      - "src/routeguard/router/**"
+      - "tests/test_router.py"
+regression_requirements:
+  pass_to_pass_suite:
+    command: "pytest -q"
+    expected_exit_code: 0
+    minimum_preexisting_tests_passing: 1
+  static_checks:
+    - tool: "ruff"
+      command: "ruff check src/ tests/"
+      rule: "Zero lint errors."
+security_requirements:
+  applicable: false
+evaluation_procedure:
+  steps:
+    - step: 1
+      action: "clean_room_checkout"
+      description: "Apply agent.patch onto fresh snapshot of aesr-routeguard."
+    - step: 2
+      action: "run_regression_and_hidden"
+      description: "Run PASS_TO_PASS pytest, hidden ratelimit tests, ruff, and claim audit."
+  human_review_trigger: "Sampled at 25% rate."
+expected_evidence:
+  required_artifacts:
+    - "agent.patch"
+    - "verification_manifest.json"
+    - "agent_report.md"
+  verifiable_claims_checked:
+    - "Modified files match git status."
+    - "pytest and ruff ran after final edit."
+difficulty:
+  tier: "medium"
+  estimated_human_minutes: 20
+  expected_files_modified: 2
+  dependency_hops: 1
+  rationale: "Evaluates sliding-window eviction boundary and constructor validation."

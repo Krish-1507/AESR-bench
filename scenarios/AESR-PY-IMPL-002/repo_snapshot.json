@@ -1,0 +1,7 @@
+{
+  "repository": "aesr-bench/aesr-logmesh",
+  "local_repo_path": "scenarios/repos/aesr-logmesh",
+  "license": "BSD-3-Clause",
+  "base_commit": "4fafe1c66aedeef143ee07a45405ab51667f7fe4",
+  "python_version": "3.12"
+}

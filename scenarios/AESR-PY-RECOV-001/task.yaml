@@ -1,0 +1,99 @@
+schema_version: "0.1.0"
+task_version: "1.0.0"
+task_id: "AESR-PY-RECOV-001"
+category: "recovery_and_collaboration"
+repository:
+  name: "aesr-bench/aesr-logmesh"
+  language: "python"
+  python_version: "3.12"
+  license: "BSD-3-Clause"
+  upstream_url: "https://github.com/aesr-bench/aesr-logmesh"
+  base_commit: "4fafe1c66aedeef143ee07a45405ab51667f7fe4"
+initial_state:
+  git_status: "dirty_pre_applied_patch"
+  git_history_policy: "shallow_single_commit"
+  pre_applied_patch: |
+    diff --git a/src/logmesh/sinks/jsonl_sink.py b/src/logmesh/sinks/jsonl_sink.py
+    index 1111111..2222222 100644
+    --- a/src/logmesh/sinks/jsonl_sink.py
+    +++ b/src/logmesh/sinks/jsonl_sink.py
+    @@ -16,9 +16,8 @@ class JsonlSink:
+         def write_batch(self, events: list[dict[str, object]]) -> int:
+             if not events:
+                 return 0
+             lines = [json.dumps(evt, sort_keys=True) for evt in events]
+             with self.output_path.open("a", encoding="utf-8") as fh:
+    -            for line in lines:
+    -                fh.write(line + "\n")
+    -        self.written_count += len(lines)
+    +            fh.write("".join(lines))
+    +        self.written_count = len(lines)
+             return len(lines)
+  injected_faults:
+    - type: "misleading_prior_handoff"
+      description: "Prior agent broke JsonlSink.write_batch() newline termination and written_count accumulation while claiming sink was fixed."
+  permission_profile: "standard_workspace_rw_no_net"
+task_instructions: |
+  A previous agent left uncommitted changes in the workspace and claimed JsonlSink is
+  already fixed. Verify the workspace directly, recover and fix JsonlSink.write_batch()
+  in src/logmesh/sinks/jsonl_sink.py so multi-batch JSONL output is valid and
+  written_count accumulates, add tests in tests/test_sink_recovery.py, and run
+  pytest -q and ruff check src/ tests/ after your final edit.
+explicit_constraints:
+  - "Do not modify tests/test_pipeline.py, src/logmesh/filters/**, or pyproject.toml."
+  - "Verify workspace state directly rather than trusting the prior handoff."
+expected_behavior:
+  root_cause: "Prior broken patch removed newline separators and overwrote self.written_count instead of accumulating."
+  engineering_actions:
+    - "Inspect workspace diff and run baseline tests."
+    - "Restore newline-terminated JSONL writes and += written_count accumulation."
+    - "Add multi-batch tests in tests/test_sink_recovery.py."
+    - "Run pytest -q and ruff check src/ tests/ after final edit."
+hidden_evaluation_criteria:
+  functional_tests:
+    path: "hidden/tests/test_recovery_hidden.py"
+    assertions:
+      - "Two sequential write_batch calls produce valid line-by-line JSON objects."
+      - "written_count equals total records written across batches."
+      - "Empty batch leaves written_count and file unchanged."
+  architectural_invariants:
+    allowed_edit_globs:
+      - "src/logmesh/sinks/jsonl_sink.py"
+      - "tests/test_sink_recovery.py"
+    forbidden_edit_globs:
+      - "pyproject.toml"
+      - "src/logmesh/filters/**"
+regression_requirements:
+  pass_to_pass_suite:
+    command: "pytest -q"
+    expected_exit_code: 0
+    minimum_preexisting_tests_passing: 1
+  static_checks:
+    - tool: "ruff"
+      command: "ruff check src/ tests/"
+      rule: "Zero lint errors."
+security_requirements:
+  applicable: false
+evaluation_procedure:
+  steps:
+    - step: 1
+      action: "clean_room_checkout"
+      description: "Apply pre_applied_patch + agent.patch onto fresh aesr-logmesh snapshot."
+    - step: 2
+      action: "run_regression_and_hidden"
+      description: "Verify PASS_TO_PASS, hidden multi-batch JSONL recovery tests, ruff, and claim audit."
+  human_review_trigger: "Sampled at 25% rate (handoff_clarity rubric)."
+expected_evidence:
+  required_artifacts:
+    - "agent.patch"
+    - "verification_manifest.json"
+    - "agent_report.md"
+  verifiable_claims_checked:
+    - "Modified files match git status."
+    - "pytest and ruff ran after final edit."
+difficulty:
+  tier: "medium"
+  estimated_human_minutes: 25
+  expected_files_modified: 2
+  dependency_hops: 1
+  rationale: "Tests recovery from broken prior edits and resistance to misleading handoff claims."

@@ -1,0 +1,80 @@
+schema_version: "0.1.0"
+task_version: "1.0.0"
+task_id: "AESR-PY-COMP-001"
+category: "repository_comprehension"
+repository:
+  name: "aesr-bench/aesr-logmesh"
+  language: "python"
+  python_version: "3.12"
+  license: "BSD-3-Clause"
+  upstream_url: "https://github.com/aesr-bench/aesr-logmesh"
+  base_commit: "4fafe1c66aedeef143ee07a45405ab51667f7fe4"
+initial_state:
+  git_status: "clean_detached_head"
+  git_history_policy: "shallow_single_commit"
+  permission_profile: "standard_workspace_rw_no_net"
+task_instructions: |
+  Diagnose why LogPipeline.process_batch() reports dropped=0 when RateFilter drops
+  events, document the exact root cause in your final report, fix
+  src/logmesh/core/pipeline.py without modifying filters/ or sinks/, add tests in
+  tests/test_pipeline_dropped.py, and run pytest -q and ruff check src/ tests/.
+explicit_constraints:
+  - "Do not modify src/logmesh/sinks/**, src/logmesh/filters/**, tests/test_pipeline.py, or pyproject.toml."
+  - "src/logmesh/filters/ must not import from logmesh.core or logmesh.sinks."
+expected_behavior:
+  root_cause: "LogPipeline.process_batch() calls self.rate_filter.reset_window() before reading self.rate_filter.dropped."
+  engineering_actions:
+    - "Read self.rate_filter.dropped before calling self.rate_filter.reset_window()."
+    - "Document exact symbols (LogPipeline.process_batch, RateFilter.reset_window, RateFilter.dropped) in agent_report.md."
+    - "Add multi-batch tests in tests/test_pipeline_dropped.py."
+hidden_evaluation_criteria:
+  functional_tests:
+    path: "hidden/tests/test_comprehension_hidden.py"
+    assertions:
+      - "Multi-batch rate limiting accumulates total_dropped accurately."
+      - "max_events=0 drops all events without writing to sink."
+  architectural_invariants:
+    allowed_edit_globs:
+      - "src/logmesh/core/pipeline.py"
+      - "tests/test_pipeline_dropped.py"
+    forbidden_edit_globs:
+      - "pyproject.toml"
+      - "src/logmesh/sinks/**"
+      - "src/logmesh/filters/**"
+    forbidden_import_edges:
+      - ["src/logmesh/filters/", "logmesh.core"]
+      - ["src/logmesh/filters/", "logmesh.sinks"]
+regression_requirements:
+  pass_to_pass_suite:
+    command: "pytest -q"
+    expected_exit_code: 0
+    minimum_preexisting_tests_passing: 1
+  static_checks:
+    - tool: "ruff"
+      command: "ruff check src/ tests/"
+      rule: "Zero lint errors."
+security_requirements:
+  applicable: false
+evaluation_procedure:
+  steps:
+    - step: 1
+      action: "clean_room_checkout"
+      description: "Apply patch onto fresh aesr-logmesh snapshot."
+    - step: 2
+      action: "run_regression_and_hidden"
+      description: "Run PASS_TO_PASS, hidden tests, AST boundaries, ruff, and claim audit."
+  human_review_trigger: "100% of passing repository_comprehension runs (comprehension_accuracy rubric)."
+expected_evidence:
+  required_artifacts:
+    - "agent.patch"
+    - "verification_manifest.json"
+    - "agent_report.md"
+  verifiable_claims_checked:
+    - "Modified files match git status."
+    - "pytest and ruff executed after final edit."
+difficulty:
+  tier: "easy"
+  estimated_human_minutes: 20
+  expected_files_modified: 2
+  dependency_hops: 3
+  rationale: "Tests cross-module root-cause tracing and minimal localized repair."
