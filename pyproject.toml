@@ -21,8 +21,11 @@ dev = [
   "bandit>=1.7.0",
 ]
 
+[project.scripts]
+aesr = "aesr.cli:main"
+
 [tool.setuptools.packages.find]
-include = ["runner*", "evaluator*"]
+include = ["runner*", "evaluator*", "agents*", "aesr*", "reporting*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

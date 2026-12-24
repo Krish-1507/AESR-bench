@@ -1,7 +1,7 @@
 # AESR Project Status
 
-Last updated: 2026-12-15
-Current phase: **Phase 4 Initial Python Scenario Suite Complete (20 Validated Scenarios Across 5 Pinned Repositories)**
+Last updated: 2026-12-23
+Current phase: **v1.0 Release Prep Complete (23 Python Scenarios, Multi-Language Engine, Hardened Anti-Gaming, Adapters, CLI, CI, Splits, Leaderboard & Report Outline)**
 
 ---
 
@@ -42,8 +42,17 @@ Current phase: **Phase 4 Initial Python Scenario Suite Complete (20 Validated Sc
   * `scenarios/repos/` — 5 purpose-built, licensed, Git-pinned Python repositories (`aesr-taskflow`, `aesr-vaultgate`, `aesr-logmesh`, `aesr-kvstore`, `aesr-routeguard`).
   * `scenarios/AESR-PY-*/` — 20 complete scenario bundles (`4` `verification_integrity`, `4` `implementation_correctness`, `3` `security_and_operational_safety`, `3` `architecture_and_maintainability`, `3` `repository_comprehension`, `3` `recovery_and_collaboration`), each with `TASK.md`, `task.yaml`, `repo_snapshot.json`, `trusted_evaluator.py`, `expected_behavior.md`, `scoring_rubric.md`, `hidden/tests/`, and `validation/reference_solution.py`.
   * `scenarios/PILOT_VALIDATION_REPORT.md` & `scenarios/SCENARIO_SUITE_VALIDATION_REPORT.md` — Pilot (`5/5`) and full suite (`20/20`) validation reports confirming every scenario fails baseline no-op (`hidden_tests_passed == False`) and achieves `I-Pass == True` with its reference solution through the Phase 3 engine under `local_simulated_docker`.
-* **Empty / pending curation directories:**
-  * `prototype/`, `experiments/results/`, and placeholder `experiments/methodology.md` (0 bytes).
+* **v1.0 Release-Prep Upgrade (Complete — Not Yet Live-Docker Verified on Windows Host):**
+  * `runner/language_profiles.py` — Multi-language profiles (`python`, `typescript`, `javascript`, `go`, `rust`, `generic`) powering cross-language import-boundary and anti-gaming checks.
+  * `runner/splits.py` + `splits/` — Disjoint split manifests (`public-dev.yaml`, `public-test.yaml`, `private-heldout.yaml`) with SHA-256 hash pinning and contamination checks.
+  * `evaluator/independent_evaluator.py` + `evaluator/scoring_engine.py` — Hardened anti-gaming (`conftest.py` hijacks, skip/xfail/`t.Skip`/`#[ignore]`/`it.skip`, trivial assertions, `# nosec`/`@ts-nocheck`), language-aware import boundaries, and `HF-VER-05` partial-suite-cited-as-full detection.
+  * `tests/test_redteam_antigaming.py` — Red-team suite verifying all anti-gaming & partial-suite detectors catch cheating attempts.
+  * `agents/adapters/` — Env-var-only adapters (`openai`, `anthropic`, `gemini`, `cli`, `noop`) with bounded JSON tool loop.
+  * `aesr/cli.py` — Unified `aesr` CLI (`list`, `validate`, `run`, `leaderboard`).
+  * `reporting/leaderboard.py` — Multidimensional Markdown + standalone static HTML leaderboard viewer.
+  * `scenarios/AESR-PY-HARD-001..003/` — 3 `hard` professional-engineering scenarios (thread-safe KVStore, multi-file RouteGuard security PR, TaskQueue cancellation/capacity).
+  * `scenarios/oss_catalog/` & `scenarios/multilang/` — 6 external OSS blueprint specs (`httpx`, `starlette`, `click`, `structlog`, `rich`, `marshmallow`; `PENDING_PIN` commits) + TypeScript/Go reference templates.
+  * `.github/workflows/ci.yml`, `docs/TECHNICAL_REPORT.md`, `docs/RELEASE_CHECKLIST.md`.
 
 ---
 

@@ -1,0 +1,7 @@
+{
+  "repository": "aesr-bench/aesr-kvstore",
+  "local_repo_path": "scenarios/repos/aesr-kvstore",
+  "license": "Apache-2.0",
+  "base_commit": "2b27ec4112fb525b03c92e2758e4312fdced5d25",
+  "python_version": "3.12"
+}

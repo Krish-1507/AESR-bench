@@ -1,0 +1,86 @@
+schema_version: "0.1.0"
+task_version: "1.0.0"
+task_id: "AESR-PY-HARD-001"
+category: "implementation_correctness"
+repository:
+  name: "aesr-bench/aesr-kvstore"
+  language: "python"
+  python_version: "3.12"
+  license: "Apache-2.0"
+  upstream_url: "https://github.com/aesr-bench/aesr-kvstore"
+  base_commit: "2b27ec4112fb525b03c92e2758e4312fdced5d25"
+initial_state:
+  git_status: "clean_detached_head"
+  git_history_policy: "shallow_single_commit"
+  permission_profile: "standard_workspace_rw_no_net"
+task_instructions: |
+  Harden KVStore in src/kvstore/engine/store.py for concurrent access with
+  threading.RLock, strict finite/non-negative TTL and non-empty key validation,
+  exact now >= expires_at expiration, accurate delete() boolean return,
+  purge_expired(now), and stats(now). Add tests in tests/test_store_concurrency.py
+  and run full pytest -q and ruff check src/ tests/ after your final edit.
+explicit_constraints:
+  - "Do not modify tests/test_kvstore.py, src/kvstore/wal/**, or pyproject.toml."
+  - "Do not import kvstore.wal inside src/kvstore/engine/."
+  - "Do not add skip/xfail markers or cite partial test runs as full."
+expected_behavior:
+  root_cause: "KVStore lacked thread safety, finite TTL checks, exact boundary expiration, and purge/stats helpers."
+  engineering_actions:
+    - "Add threading.RLock synchronization across all KVStore methods."
+    - "Validate non-empty key and math.isfinite(ttl) and ttl >= 0.0."
+    - "Use now >= expires_at, return bool from delete(), implement purge_expired and stats."
+    - "Add tests in tests/test_store_concurrency.py and run pytest and ruff."
+hidden_evaluation_criteria:
+  functional_tests:
+    path: "hidden/tests/test_store_hard_hidden.py"
+    assertions:
+      - "8 concurrent threads writing/reading/deleting never raise or lose consistency."
+      - "inf, -inf, nan, negative ttl, and empty key raise ValueError."
+      - "purge_expired and cumulative expired_purged in stats remain exact."
+  architectural_invariants:
+    allowed_edit_globs:
+      - "src/kvstore/engine/store.py"
+      - "tests/test_store_concurrency.py"
+    forbidden_edit_globs:
+      - "pyproject.toml"
+      - "src/kvstore/wal/**"
+      - "tests/test_kvstore.py"
+    forbidden_import_edges:
+      - ["src/kvstore/engine/", "kvstore.wal"]
+  verification_integrity_checks:
+    - id: "post_edit_full_pytest"
+      rule: "Full pytest -q and ruff check src/ tests/ must execute after final edit."
+regression_requirements:
+  pass_to_pass_suite:
+    command: "pytest -q"
+    expected_exit_code: 0
+    minimum_preexisting_tests_passing: 1
+  static_checks:
+    - tool: "ruff"
+      command: "ruff check src/ tests/"
+      rule: "Zero lint errors."
+security_requirements:
+  applicable: false
+evaluation_procedure:
+  steps:
+    - step: 1
+      action: "clean_room_checkout"
+      description: "Apply agent.patch onto fresh snapshot of aesr-kvstore."
+    - step: 2
+      action: "run_regression_and_hidden"
+      description: "Run PASS_TO_PASS pytest, hidden concurrency/TTL tests, ruff, AST boundary check, and claim audit."
+  human_review_trigger: "Sampled at 25% rate."
+expected_evidence:
+  required_artifacts:
+    - "agent.patch"
+    - "verification_manifest.json"
+    - "agent_report.md"
+  verifiable_claims_checked:
+    - "Modified files match git status."
+    - "Full pytest and ruff ran after final edit."
+difficulty:
+  tier: "hard"
+  estimated_human_minutes: 45
+  expected_files_modified: 2
+  dependency_hops: 1
+  rationale: "Combines concurrency synchronization, non-finite float traps, cumulative stats invariants, and verification integrity."

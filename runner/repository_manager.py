@@ -246,7 +246,7 @@ class RepositoryManager:
             return
         root = Path(repo_dir)
         proc = subprocess.run(
-            ["git", "apply", "--whitespace=nowarn", "-"],
+            ["git", "apply", "--ignore-whitespace", "--whitespace=nowarn", "-"],
             cwd=root,
             input=unified_diff,
             capture_output=True,

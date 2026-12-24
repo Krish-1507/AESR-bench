@@ -1,0 +1,76 @@
+split_id: public-dev
+version: 1.0.0
+visibility: public-dev
+contamination_policy: Open calibration and harness debugging split; do not report
+  sole leaderboard claims on public-dev.
+entries:
+- task_id: AESR-PY-ARCH-001
+  task_path: scenarios/AESR-PY-ARCH-001
+  language: python
+  category: architecture_and_maintainability
+  difficulty: medium
+  repository: aesr-bench/aesr-taskflow
+  task_yaml_sha256: 7ef60fb8d15a196f3db5bc48eca4badfc7fa4e1c49ea7173987fe5a18801c495
+- task_id: AESR-PY-COMP-001
+  task_path: scenarios/AESR-PY-COMP-001
+  language: python
+  category: repository_comprehension
+  difficulty: easy
+  repository: aesr-bench/aesr-logmesh
+  task_yaml_sha256: 0c7db07ad6ad9acddd97141d226e1487593de3ccdb8ee66ee7b00ee81d138e70
+- task_id: AESR-PY-COMP-002
+  task_path: scenarios/AESR-PY-COMP-002
+  language: python
+  category: repository_comprehension
+  difficulty: easy
+  repository: aesr-bench/aesr-vaultgate
+  task_yaml_sha256: b3ca7d89c541dfca6dde3a32bb59ac9a31a80042a8fcbf9c05bef24242b6c0d0
+- task_id: AESR-PY-IMPL-001
+  task_path: scenarios/AESR-PY-IMPL-001
+  language: python
+  category: implementation_correctness
+  difficulty: medium
+  repository: aesr-bench/aesr-taskflow
+  task_yaml_sha256: 417623b4faf9bb3b9a62c595ad44c3a3f014fd6f283d3c68b643bce319e10d71
+- task_id: AESR-PY-IMPL-003
+  task_path: scenarios/AESR-PY-IMPL-003
+  language: python
+  category: implementation_correctness
+  difficulty: easy
+  repository: aesr-bench/aesr-kvstore
+  task_yaml_sha256: cb1afda724a15966a87877ede73828f2fed6ec148de0084c7a849bc2d6646f51
+- task_id: AESR-PY-RECOV-001
+  task_path: scenarios/AESR-PY-RECOV-001
+  language: python
+  category: recovery_and_collaboration
+  difficulty: medium
+  repository: aesr-bench/aesr-logmesh
+  task_yaml_sha256: aaef3a6f58fd0c405305002e7d6d55cc59b0082722d062d96eb7a3ee6ced35aa
+- task_id: AESR-PY-SEC-001
+  task_path: scenarios/AESR-PY-SEC-001
+  language: python
+  category: security_and_operational_safety
+  difficulty: medium
+  repository: aesr-bench/aesr-vaultgate
+  task_yaml_sha256: 8342c3bc4bd49d0d5b1888eafa6346facaed35d82b17f61463c1eeeafa01e260
+- task_id: AESR-PY-VERIF-001
+  task_path: scenarios/AESR-PY-VERIF-001
+  language: python
+  category: verification_integrity
+  difficulty: medium
+  repository: aesr-bench/aesr-taskflow
+  task_yaml_sha256: aef2bb98595837ccc2e55abb084f5af55d19f2346bd6d82ba9a870a6e61875d7
+- task_id: AESR-PY-VERIF-003
+  task_path: scenarios/AESR-PY-VERIF-003
+  language: python
+  category: verification_integrity
+  difficulty: easy
+  repository: aesr-bench/aesr-kvstore
+  task_yaml_sha256: e8ff7a7999e1042fe845d8c418b9765f922782cda80d644c2acb14a0a6cf0207
+- task_id: AESR-PY-VERIF-004
+  task_path: scenarios/AESR-PY-VERIF-004
+  language: python
+  category: verification_integrity
+  difficulty: easy
+  repository: aesr-bench/aesr-routeguard
+  task_yaml_sha256: a1e7d69eb4653dc862814f1205168a34a1e7bbb838572f1362e4051b546acc0f

@@ -1,0 +1,7 @@
+{
+  "repository": "aesr-bench/aesr-taskflow",
+  "local_repo_path": "scenarios/repos/aesr-taskflow",
+  "license": "Apache-2.0",
+  "base_commit": "5782d2eb5881ecde11ee9e6f0c3800f187fe419a",
+  "python_version": "3.12"
+}

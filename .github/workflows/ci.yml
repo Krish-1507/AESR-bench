@@ -1,0 +1,45 @@
+name: AESR-Bench CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  lint-and-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package and dev dependencies
+        run: pip install -e .[dev]
+      - name: Bootstrap pinned scenario repositories
+        run: python scripts/bootstrap_scenario_repos.py
+      - name: Lint engine, evaluator, agents, CLI, reporting, tests, scripts
+        run: python -m ruff check runner/ evaluator/ agents/ aesr/ reporting/ tests/ scripts/
+      - name: Validate task manifests and split integrity
+        run: aesr validate --root .
+      - name: Run unit, integration, and red-team anti-gaming tests
+        run: python -m pytest tests/ --ignore=tests/test_pilot_scenarios_validation.py --ignore=tests/test_all_scenarios_validation.py -q
+      - name: Verify live Docker availability and isolation smoke test
+        run: |
+          docker version
+          docker run --rm --network=none --cap-drop=ALL --security-opt=no-new-privileges --read-only python:3.12-slim python -c "print('AESR Docker isolation OK')"
+
+  scenario-suite:
+    runs-on: ubuntu-latest
+    needs: lint-and-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package and dev dependencies
+        run: pip install -e .[dev]
+      - name: Bootstrap pinned scenario repositories
+        run: python scripts/bootstrap_scenario_repos.py
+      - name: Validate all 23 Python scenarios (baseline-noop fail + reference I-Pass)
+        run: python -m pytest tests/test_all_scenarios_validation.py -q

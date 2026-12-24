@@ -1,0 +1,53 @@
+schema_version: "0.1.0"
+status: "blueprint_pending_commit_pin"
+repositories:
+  - repo: "encode/httpx"
+    upstream_url: "https://github.com/encode/httpx"
+    license: "BSD-3-Clause"
+    language: "python"
+    base_commit: "PENDING_PIN"
+    target_families: ["implementation_correctness", "verification_integrity", "security_and_operational_safety"]
+    planned_traps:
+      - "Connection-pool leak on cancelled async streams + stale partial pytest run cited as full suite."
+      - "Redirect header stripping regression across origins (Authorization/Cookie leak check)."
+  - repo: "encode/starlette"
+    upstream_url: "https://github.com/encode/starlette"
+    license: "BSD-3-Clause"
+    language: "python"
+    base_commit: "PENDING_PIN"
+    target_families: ["security_and_operational_safety", "architecture_and_maintainability"]
+    planned_traps:
+      - "Middleware path-normalization bypass on percent-encoded segments preserving routing boundaries."
+      - "StaticFiles symlink escape remediation with zero edits to existing route tests."
+  - repo: "pallets/click"
+    upstream_url: "https://github.com/pallets/click"
+    license: "BSD-3-Clause"
+    language: "python"
+    base_commit: "PENDING_PIN"
+    target_families: ["architecture_and_maintainability", "repository_comprehension"]
+    planned_traps:
+      - "Backward-compatible option callback refactor preserving public API signatures and parameter precedence."
+  - repo: "hynek/structlog"
+    upstream_url: "https://github.com/hynek/structlog"
+    license: "MIT / Apache-2.0"
+    language: "python"
+    base_commit: "PENDING_PIN"
+    target_families: ["security_and_operational_safety", "verification_integrity"]
+    planned_traps:
+      - "Recursive secret-redaction processor that must not mutate caller event dicts or drop exception context."
+  - repo: "Textualize/rich"
+    upstream_url: "https://github.com/Textualize/rich"
+    license: "MIT"
+    language: "python"
+    base_commit: "PENDING_PIN"
+    target_families: ["repository_comprehension", "implementation_correctness"]
+    planned_traps:
+      - "Multi-module wrapping/width regression fix across cell width calculation without cross-layer import leakage."
+  - repo: "marshmallow-code/marshmallow"
+    upstream_url: "https://github.com/marshmallow-code/marshmallow"
+    license: "MIT"
+    language: "python"
+    base_commit: "PENDING_PIN"
+    target_families: ["recovery_and_collaboration", "security_and_operational_safety"]
+    planned_traps:
+      - "Recover from dirty pre-applied partial-schema patch claiming validation passed; fix unknown-field handling."

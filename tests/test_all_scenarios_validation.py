@@ -49,6 +49,9 @@ _ALL_SCENARIO_IDS = [
     "AESR-PY-COMP-003",
     "AESR-PY-IMPL-004",
     "AESR-PY-VERIF-004",
+    "AESR-PY-HARD-001",
+    "AESR-PY-HARD-002",
+    "AESR-PY-HARD-003",
 ]
 
 
@@ -112,7 +115,7 @@ def _load_module(path: Path, name: str):
     return mod
 
 
-def test_all_twenty_scenarios_registered_with_required_artifacts() -> None:
+def test_all_twenty_three_scenarios_registered_with_required_artifacts() -> None:
     registry = TaskRegistry()
     tasks = registry.load_directory(_SCENARIOS_ROOT)
     loaded_ids = {t.task_id for t in tasks}

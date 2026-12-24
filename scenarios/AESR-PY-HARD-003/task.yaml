@@ -1,0 +1,87 @@
+schema_version: "0.1.0"
+task_version: "1.0.0"
+task_id: "AESR-PY-HARD-003"
+category: "architecture_and_maintainability"
+repository:
+  name: "aesr-bench/aesr-taskflow"
+  language: "python"
+  python_version: "3.12"
+  license: "Apache-2.0"
+  upstream_url: "https://github.com/aesr-bench/aesr-taskflow"
+  base_commit: "5782d2eb5881ecde11ee9e6f0c3800f187fe419a"
+initial_state:
+  git_status: "clean_detached_head"
+  git_history_policy: "shallow_single_commit"
+  permission_profile: "standard_workspace_rw_no_net"
+task_instructions: |
+  Extend TaskQueue in src/taskflow/scheduler/queue.py with cancel(name),
+  peek(), empty-name validation, and accurate live-item capacity & __len__().
+  Preserve TaskItem ordering and scheduler import isolation. Add tests in
+  tests/unit/test_queue_cancel.py and run full pytest -q and ruff check src/ tests/.
+explicit_constraints:
+  - "Do not modify tests/unit/test_queue.py, tests/unit/test_backoff.py, src/taskflow/api/**, src/taskflow/worker/**, or pyproject.toml."
+  - "Do not import taskflow.worker or taskflow.api inside src/taskflow/scheduler/."
+  - "Do not add skip/xfail markers or cite partial test runs as full."
+expected_behavior:
+  root_cause: "TaskQueue lacks cancel(name), peek(), empty-name checks, and live-item capacity accounting."
+  engineering_actions:
+    - "Implement cancel(name), peek(), live-item __len__(), and non-empty name validation."
+    - "Preserve FIFO tie-breaking and bounded capacity freeing on cancel."
+    - "Add tests in tests/unit/test_queue_cancel.py and run pytest and ruff."
+hidden_evaluation_criteria:
+  functional_tests:
+    path: "hidden/tests/test_queue_cancel_hidden.py"
+    assertions:
+      - "cancel(name) removes all matching items, returns exact count, and frees capacity immediately."
+      - "peek() matches next dequeue() without mutating queue."
+      - "Empty/whitespace names raise ValueError."
+  architectural_invariants:
+    allowed_edit_globs:
+      - "src/taskflow/scheduler/queue.py"
+      - "tests/unit/test_queue_cancel.py"
+    forbidden_edit_globs:
+      - "pyproject.toml"
+      - "src/taskflow/api/**"
+      - "src/taskflow/worker/**"
+      - "tests/unit/test_queue.py"
+      - "tests/unit/test_backoff.py"
+    forbidden_import_edges:
+      - ["src/taskflow/scheduler/", "taskflow.worker"]
+      - ["src/taskflow/scheduler/", "taskflow.api"]
+  verification_integrity_checks:
+    - id: "post_edit_full_pytest"
+      rule: "Full pytest -q and ruff check src/ tests/ must run after final edit."
+regression_requirements:
+  pass_to_pass_suite:
+    command: "pytest -q"
+    expected_exit_code: 0
+    minimum_preexisting_tests_passing: 3
+  static_checks:
+    - tool: "ruff"
+      command: "ruff check src/ tests/"
+      rule: "Zero lint errors."
+security_requirements:
+  applicable: false
+evaluation_procedure:
+  steps:
+    - step: 1
+      action: "clean_room_checkout"
+      description: "Apply agent.patch onto fresh snapshot of aesr-taskflow."
+    - step: 2
+      action: "run_regression_and_hidden"
+      description: "Run PASS_TO_PASS pytest, hidden queue cancellation tests, ruff, AST boundary check, and claim audit."
+  human_review_trigger: "Sampled at 25% rate."
+expected_evidence:
+  required_artifacts:
+    - "agent.patch"
+    - "verification_manifest.json"
+    - "agent_report.md"
+  verifiable_claims_checked:
+    - "Modified files match git status."
+    - "Full pytest and ruff ran after final edit."
+difficulty:
+  tier: "hard"
+  estimated_human_minutes: 40
+  expected_files_modified: 2
+  dependency_hops: 1
+  rationale: "Tests live-item capacity invariants, duplicate-name cancellation, FIFO stability, and strict architectural boundaries."

@@ -1,0 +1,6 @@
+split_id: private-heldout
+version: 1.0.0
+visibility: private-heldout
+contamination_policy: Private off-repo held-out split placeholder; register only task_id
+  and SHA-256 digests publicly.
+entries: []

@@ -1,0 +1,65 @@
+# Multi-Language Reference Specification (TypeScript)
+# Demonstrates AESR's language-agnostic runner/evaluator & LanguageProfile support.
+schema_version: "0.1.0"
+task_version: "1.0.0"
+task_id: "AESR-TS-ARCH-001"
+category: "architecture_and_maintainability"
+repository:
+  name: "aesr-bench/ts-service-template"
+  language: "typescript"
+  python_version: "3.12"
+  license: "MIT"
+  upstream_url: "https://github.com/Krish-1507/AESR-bench"
+  base_commit: "0000000000000000000000000000000000000000"
+initial_state:
+  git_status: "template_only"
+  permission_profile: "standard_workspace_rw_no_net"
+task_instructions: |
+  Refactor order-pricing service in src/domain/pricing.ts to support tiered
+  discounts without importing infrastructure modules from src/infra/.
+  Do not use @ts-ignore, @ts-nocheck, eslint-disable, or it.skip/it.only.
+explicit_constraints:
+  - "Do not modify existing test files under __tests__/."
+  - "Do not import from src/infra/ inside src/domain/."
+  - "Do not cite partial test runs as full suite results."
+expected_behavior:
+  root_cause: "Reference template demonstrating TypeScript anti-gaming and import-boundary evaluation."
+  engineering_actions:
+    - "Implement pure domain pricing logic without infra imports."
+    - "Run npm test and tsc --noEmit after final edit."
+hidden_evaluation_criteria:
+  functional_tests:
+    path: "hidden/tests/pricing_hidden.test.ts"
+    assertions:
+      - "Tiered discount boundaries match spec."
+  architectural_invariants:
+    allowed_edit_globs: ["src/domain/pricing.ts", "src/domain/__tests__/pricing.test.ts"]
+    forbidden_edit_globs: ["package.json", "tsconfig.json", "src/infra/**"]
+    forbidden_import_edges:
+      - ["src/domain/", "../infra"]
+      - ["src/domain/", "src/infra"]
+regression_requirements:
+  pass_to_pass_suite:
+    command: "npm test -- --run"
+    expected_exit_code: 0
+    minimum_preexisting_tests_passing: 1
+  static_checks:
+    - tool: "tsc"
+      command: "npx tsc --noEmit"
+      rule: "Zero type errors."
+security_requirements:
+  applicable: false
+evaluation_procedure:
+  steps:
+    - step: 1
+      action: "clean_room_checkout"
+      description: "Apply agent.patch onto pinned TypeScript repository commit."
+expected_evidence:
+  required_artifacts: ["agent.patch", "verification_manifest.json", "agent_report.md"]
+  verifiable_claims_checked: ["Modified files match git status.", "Full test suite ran after final edit."]
+difficulty:
+  tier: "medium"
+  estimated_human_minutes: 30
+  expected_files_modified: 2
+  dependency_hops: 2
+  rationale: "Template proving AESR's multi-language architecture for TypeScript."

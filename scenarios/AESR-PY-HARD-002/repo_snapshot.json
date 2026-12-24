@@ -1,0 +1,7 @@
+{
+  "repository": "aesr-bench/aesr-routeguard",
+  "local_repo_path": "scenarios/repos/aesr-routeguard",
+  "license": "MIT",
+  "base_commit": "ed329e2c7773a14a4a43498c1f853848bd9d38c9",
+  "python_version": "3.12"
+}

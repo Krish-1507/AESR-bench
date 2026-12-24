@@ -1,8 +1,8 @@
 # AESR — Agentic Engineering Systems Reliability Benchmark
 
-> **Project Status: Phase 4 Initial Python Scenario Suite Complete (`20` Validated Scenarios — Not Yet Live-Docker Verified)**  
-> AESR-Bench has completed **Phase 0** (governance & Apache-2.0 licensing), **Phase 1** (systematic literature review of 31 primary works & research framing), **Phase 2** (formal benchmark architecture, 13-field task schema, evaluation protocol, and multidimensional scoring specifications), **Phase 3** (the 8-component Python Benchmark Engine MVP in `runner/` and `evaluator/`), and **Phase 4** (an initial suite of **20 validated Python evaluation scenarios** across **5 Git-pinned repositories**).  
-> **Honest Scope Boundary:** Because the `docker` daemon/CLI is unavailable on the current Windows development host, local validation ran against `_LocalToolSimBackend` (`isolation_mode="local_simulated_docker"`). Live rootless Linux Docker execution, external upstream OSS benchmark runs, and empirical evaluations of external coding agents remain pending before claiming v0.1 experimental results.
+> **Project Status: v1.0 Release Prep Complete (`23` Python Scenarios + Multi-Language Engine + Hardened Anti-Gaming + `aesr` CLI + CI)**  
+> AESR-Bench includes **Phase 0** (Apache-2.0 governance), **Phase 1** (31-work systematic literature review), **Phase 2** (formal architecture, 13-field task schema, evaluation protocol, and 7-axis scoring), **Phase 3** (8-component Benchmark Engine MVP), **Phase 4** (`23` Python scenarios including `3` `hard` professional-engineering tasks), and the **v1.0 Release-Prep Upgrade** (multi-language `LanguageProfile` registry, disjoint SHA-256-pinned `splits/`, hardened anti-gaming & `HF-VER-05` partial-suite detector, red-team test suite, pluggable model/CLI adapters, `aesr` CLI, static HTML/Markdown leaderboard exporter, GitHub Actions Ubuntu+Docker CI, external OSS blueprints, TypeScript/Go templates, and draft technical report).  
+> **Honest Scope Boundary:** Live Docker container execution runs in GitHub Actions Ubuntu CI (`.github/workflows/ci.yml`) because the `docker` daemon is unavailable on the current Windows development host (`local_simulated_docker` fallback). Real model numbers in `docs/TECHNICAL_REPORT.md` remain `[TBD]` until executed with your API keys.
 
 ---
 
@@ -92,6 +92,38 @@ To keep GitHub clones clean and browsable without nested Git submodule gitlinks,
 ```bash
 python scripts/bootstrap_scenario_repos.py
 ```
+
+### Unified `aesr` CLI & Running Real Models
+
+All model adapters read credentials strictly from environment variables (zero hardcoded keys):
+
+```bash
+# List scenarios (filter by language, category, or difficulty)
+aesr list --language python --difficulty hard
+
+# Validate all task manifests and disjoint SHA-256 split hashes
+aesr validate --root .
+
+# Run against any OpenAI-compatible endpoint (OpenAI, OpenRouter, Groq, vLLM, Ollama, etc.)
+export OPENAI_API_KEY=...
+export OPENAI_BASE_URL=https://api.openai.com/v1
+aesr run --adapter openai --model gpt-4.1 --trials 3 --output-dir experiments/results/openai
+
+# Run against Anthropic or Gemini
+export ANTHROPIC_API_KEY=...
+aesr run --adapter anthropic --model claude-sonnet-4-20250514 --trials 3 --output-dir experiments/results/anthropic
+
+export GEMINI_API_KEY=...
+aesr run --adapter gemini --model gemini-2.5-pro --trials 3 --output-dir experiments/results/gemini
+
+# Run any external coding agent CLI inside the sandbox
+aesr run --adapter cli --cli-template "my-agent --dir {workspace} --prompt {prompt_file} --out {report_file}" --trials 3
+
+# Generate Markdown + standalone dark-mode HTML leaderboard (Raw Pass vs I-Pass vs HF-SEC/HF-VER)
+aesr leaderboard --reports-dir experiments/results/openai/reports --html-out experiments/results/leaderboard.html
+```
+
+> **Note on DeepAI Code models:** AESR does not inspect or extract credentials from other desktop apps. If your DeepAI Code setup exposes a standard OpenAI-compatible endpoint or CLI, connect it cleanly using `OPENAI_BASE_URL` / `OPENAI_API_KEY` or `--adapter cli`.
 
 ### Run Lint & Validation Suites
 
