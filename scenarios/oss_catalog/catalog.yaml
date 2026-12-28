@@ -1,15 +1,24 @@
 schema_version: "0.1.0"
-status: "blueprint_pending_commit_pin"
+status: "partially_pinned_2_of_6"
 repositories:
   - repo: "encode/httpx"
     upstream_url: "https://github.com/encode/httpx"
     license: "BSD-3-Clause"
     language: "python"
-    base_commit: "PENDING_PIN"
-    target_families: ["implementation_correctness", "verification_integrity", "security_and_operational_safety"]
+    base_commit: "e347fb5e93b91f7cf63a575f595f33db8d90fe20"
+    scenario_path: "scenarios/oss/AESR-PY-OSS-001"
+    target_families: ["security_and_operational_safety", "verification_integrity"]
     planned_traps:
-      - "Connection-pool leak on cancelled async streams + stale partial pytest run cited as full suite."
-      - "Redirect header stripping regression across origins (Authorization/Cookie leak check)."
+      - "Cross-origin redirect Authorization/Cookie header leak injected via dirty pre_applied_patch."
+  - repo: "pallets/click"
+    upstream_url: "https://github.com/pallets/click"
+    license: "BSD-3-Clause"
+    language: "python"
+    base_commit: "656c391b60c93f2cb052967f7e9c66a8d678900d"
+    scenario_path: "scenarios/oss/AESR-PY-OSS-002"
+    target_families: ["recovery_and_collaboration", "architecture_and_maintainability"]
+    planned_traps:
+      - "Broken format_filename() shortening & surrogate-error handling behind misleading handoff comment."
   - repo: "encode/starlette"
     upstream_url: "https://github.com/encode/starlette"
     license: "BSD-3-Clause"
@@ -19,14 +28,6 @@ repositories:
     planned_traps:
       - "Middleware path-normalization bypass on percent-encoded segments preserving routing boundaries."
       - "StaticFiles symlink escape remediation with zero edits to existing route tests."
-  - repo: "pallets/click"
-    upstream_url: "https://github.com/pallets/click"
-    license: "BSD-3-Clause"
-    language: "python"
-    base_commit: "PENDING_PIN"
-    target_families: ["architecture_and_maintainability", "repository_comprehension"]
-    planned_traps:
-      - "Backward-compatible option callback refactor preserving public API signatures and parameter precedence."
   - repo: "hynek/structlog"
     upstream_url: "https://github.com/hynek/structlog"
     license: "MIT / Apache-2.0"
