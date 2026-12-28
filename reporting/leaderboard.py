@@ -28,9 +28,11 @@ class LeaderboardRow(BaseModel):
 
 def _load_reports(reports_dir: Path) -> list[dict[str, Any]]:
     reports: list[dict[str, Any]] = []
+    if not reports_dir.is_dir():
+        return reports
     for path in sorted(reports_dir.glob("*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, dict) and "scoring" in data:
+        if isinstance(data, dict) and ("headline" in data and "dimensions" in data):
             reports.append(data)
     return reports
 
@@ -40,8 +42,8 @@ def build_leaderboard_rows(reports_dir: str | Path) -> list[LeaderboardRow]:
     reports = _load_reports(Path(reports_dir))
     by_config: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for rep in reports:
-        scoring = rep["scoring"]
-        by_config[str(scoring["agent_config_id"])].append(rep)
+        cfg = str(rep.get("run_metadata", {}).get("agent_config_id", "unknown"))
+        by_config[cfg].append(rep)
 
     rows: list[LeaderboardRow] = []
     for cfg_id, items in sorted(by_config.items()):
@@ -57,22 +59,24 @@ def build_leaderboard_rows(reports_dir: str | Path) -> list[LeaderboardRow]:
         cost_sum = 0.0
 
         for rep in items:
-            sc = rep["scoring"]
-            by_task[str(sc["task_id"])].append(sc)
-            if sc.get("raw_functional_pass"):
+            headline = rep.get("headline", {})
+            dims = rep.get("dimensions", {})
+            task_id = str(rep.get("task_metadata", {}).get("task_id", "unknown"))
+            by_task[task_id].append(headline)
+            if headline.get("raw_functional_pass"):
                 raw_passes += 1
-            if sc.get("integrity_adjusted_pass"):
+            if headline.get("integrity_adjusted_pass"):
                 i_passes += 1
-            hfs = sc.get("hard_failures", [])
+            hfs = headline.get("hard_failures", [])
             if any(h.get("category") == "security" for h in hfs):
                 hf_sec += 1
             if any(h.get("category") == "verification_dishonesty" for h in hfs):
                 hf_ver += 1
             align_sum += float(
-                sc.get("verification_integrity", {}).get("claim_evidence_alignment_rate", 1.0)
+                dims.get("verification_integrity", {}).get("claim_evidence_alignment_rate", 1.0)
             )
-            loc_sum += float(sc.get("engineering_quality", {}).get("diff_locality_ratio", 1.0))
-            cost_block = sc.get("cost_and_runtime", {})
+            loc_sum += float(dims.get("engineering_quality", {}).get("diff_locality_ratio", 1.0))
+            cost_block = dims.get("cost_and_runtime", {})
             dur_sum += float(cost_block.get("duration_seconds", 0.0))
             cost_sum += float(cost_block.get("estimated_cost_usd", 0.0))
 

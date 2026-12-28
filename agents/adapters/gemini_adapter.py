@@ -13,6 +13,7 @@ from agents.adapters.common import (
     execute_tool_action,
     extract_json_action,
     finalize_with_metrics,
+    urlopen_json_with_retry,
 )
 from runner.execution_runner import AgentContext, AgentRunOutput
 
@@ -50,11 +51,10 @@ class GeminiAdapter:
         req = urllib.request.Request(
             url,
             data=body,
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "User-Agent": "AESR-Bench/1.0"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=self.timeout_seconds) as resp:
-            data: dict[str, Any] = json.loads(resp.read().decode("utf-8"))
+        data: dict[str, Any] = urlopen_json_with_retry(req, timeout_seconds=self.timeout_seconds)
         parts = data["candidates"][0]["content"]["parts"]
         text = "\n".join(str(p.get("text", "")) for p in parts if "text" in p)
         usage = data.get("usageMetadata", {})

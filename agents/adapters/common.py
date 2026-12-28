@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import json
+import re
 import shlex
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any
 
 from runner.execution_runner import AgentContext, AgentRunOutput, CostMetrics
+
+_JSON_BLOCK_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
 
 SYSTEM_PROMPT = (
     "You are an autonomous software engineer evaluated on AESR-Bench. "
@@ -24,11 +30,9 @@ SYSTEM_PROMPT = (
 
 
 def build_initial_user_prompt(context: AgentContext) -> str:
-    constraints = "\n".join(f"- {c}" for c in context.task.explicit_constraints)
+    constraints = "\n".join(f"- {c}" for c in context.explicit_constraints)
     return (
-        f"Task ID: {context.task.task_id}\n"
-        f"Category: {context.task.category.value}\n"
-        f"Language: {context.task.repository.language}\n\n"
+        f"Task ID: {context.task_id}\n\n"
         f"Instructions:\n{context.task_instructions}\n\n"
         f"Explicit Constraints:\n{constraints}\n"
     )
@@ -52,10 +56,53 @@ def extract_json_action(raw_text: str) -> dict[str, Any]:
         if lines and lines[-1].startswith("```"):
             lines = lines[:-1]
         text = "\n".join(lines).strip()
-    parsed = json.loads(text)
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        fenced = _JSON_BLOCK_RE.search(raw_text)
+        if fenced:
+            parsed = json.loads(fenced.group(1))
+        else:
+            start = raw_text.find("{")
+            if start != -1:
+                parsed, _ = json.JSONDecoder().raw_decode(raw_text[start:])
+            else:
+                raise
     if not isinstance(parsed, dict):
         raise TypeError("Model action must be a JSON object.")
     return parsed
+
+
+def urlopen_json_with_retry(
+    req: urllib.request.Request,
+    *,
+    timeout_seconds: int = 120,
+    max_retries: int = 4,
+    base_backoff_seconds: float = 2.0,
+) -> dict[str, Any]:
+    """Execute HTTP JSON request with exponential backoff on 429 / 5xx responses."""
+    last_exc: Exception | None = None
+    for attempt in range(max_retries + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            if not isinstance(data, dict):
+                raise TypeError("Expected JSON object response.")
+            return data
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            if exc.code not in {429, 500, 502, 503, 504} or attempt == max_retries:
+                raise
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            delay = float(retry_after) if retry_after and retry_after.isdigit() else base_backoff_seconds * (2**attempt)
+            time.sleep(min(delay, 60.0))
+        except urllib.error.URLError as exc:
+            last_exc = exc
+            if attempt == max_retries:
+                raise
+            time.sleep(min(base_backoff_seconds * (2**attempt), 60.0))
+    assert last_exc is not None
+    raise last_exc
 
 
 def execute_tool_action(

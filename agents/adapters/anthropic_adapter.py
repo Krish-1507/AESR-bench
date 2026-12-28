@@ -39,6 +39,7 @@ class AnthropicAdapter:
         url = "https://api.anthropic.com/v1/messages"
         headers = {
             "Content-Type": "application/json",
+            "User-Agent": "AESR-Bench/1.0",
             "x-api-key": self.api_key,
             "anthropic-version": "2023-06-01",
         }

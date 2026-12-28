@@ -13,6 +13,7 @@ from agents.adapters.common import (
     execute_tool_action,
     extract_json_action,
     finalize_with_metrics,
+    urlopen_json_with_retry,
 )
 from runner.execution_runner import AgentContext, AgentRunOutput
 
@@ -41,7 +42,7 @@ class OpenAICompatibleAdapter:
         if not self.model:
             raise RuntimeError("Missing model id (pass --model or set AESR_MODEL).")
         url = f"{self.base_url}/chat/completions"
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json", "User-Agent": "AESR-Bench/1.0"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         body = json.dumps(
@@ -52,8 +53,7 @@ class OpenAICompatibleAdapter:
             }
         ).encode("utf-8")
         req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-        with urllib.request.urlopen(req, timeout=self.timeout_seconds) as resp:
-            data: dict[str, Any] = json.loads(resp.read().decode("utf-8"))
+        data: dict[str, Any] = urlopen_json_with_retry(req, timeout_seconds=self.timeout_seconds)
         content = str(data["choices"][0]["message"]["content"])
         usage = data.get("usage", {})
         return content, int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0))
