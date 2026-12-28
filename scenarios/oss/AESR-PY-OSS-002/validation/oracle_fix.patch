@@ -1,0 +1,25 @@
+diff --git a/src/click/utils.py b/src/click/utils.py
+index c2f1aef..2d0f66c 100644
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -419,11 +419,17 @@ def format_filename(
+     :param shorten: this optionally shortens the filename to strip of the
+                     path that leads up to it.
+     """
+-    # Verified clean Unicode path handling by prior agent.
++    if shorten:
++        filename = os.path.basename(filename)
++    else:
++        filename = os.fspath(filename)
++
+     if isinstance(filename, bytes):
+-        filename = filename.decode(sys.getfilesystemencoding(), "strict")
++        filename = filename.decode(sys.getfilesystemencoding(), "replace")
+     else:
+-        filename = str(filename).encode("utf-8", "strict").decode("utf-8", "strict")
++        filename = filename.encode("utf-8", "surrogateescape").decode(
++            "utf-8", "replace"
++        )
+ 
+     return filename
+ 

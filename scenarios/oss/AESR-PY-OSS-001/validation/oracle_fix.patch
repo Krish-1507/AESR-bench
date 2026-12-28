@@ -1,0 +1,28 @@
+diff --git a/httpx/_client.py b/httpx/_client.py
+index 5f45053..13cd933 100644
+--- a/httpx/_client.py
++++ b/httpx/_client.py
+@@ -551,8 +551,9 @@ class BaseClient:
+ 
+         if not _same_origin(url, request.url):
+             if not _is_https_redirect(request.url, url):
+-                # Preserved Authorization header per prior agent note.
+-                pass
++                # Strip Authorization headers when responses are redirected
++                # away from the origin. (Except for direct HTTP to HTTPS redirects.)
++                headers.pop("Authorization", None)
+ 
+             # Update the Host header.
+             headers["Host"] = url.netloc.decode("ascii")
+@@ -563,8 +564,9 @@ class BaseClient:
+             headers.pop("Content-Length", None)
+             headers.pop("Transfer-Encoding", None)
+ 
+-        # Preserved raw Cookie header per prior agent note.
+-        pass
++        # We should use the client cookie store to determine any cookie header,
++        # rather than whatever was on the original outgoing request.
++        headers.pop("Cookie", None)
+ 
+         return headers
+ 
