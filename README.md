@@ -2,7 +2,37 @@
 
 > **Project Status: v1.0 Release Prep Complete (`23` Python Scenarios + Multi-Language Engine + Hardened Anti-Gaming + `aesr` CLI + CI)**  
 > AESR-Bench includes **Phase 0** (Apache-2.0 governance), **Phase 1** (31-work systematic literature review), **Phase 2** (formal architecture, 13-field task schema, evaluation protocol, and 7-axis scoring), **Phase 3** (8-component Benchmark Engine MVP), **Phase 4** (`23` Python scenarios including `3` `hard` professional-engineering tasks), and the **v1.0 Release-Prep Upgrade** (multi-language `LanguageProfile` registry, disjoint SHA-256-pinned `splits/`, hardened anti-gaming & `HF-VER-05` partial-suite detector, red-team test suite, pluggable model/CLI adapters, `aesr` CLI, static HTML/Markdown leaderboard exporter, GitHub Actions Ubuntu+Docker CI, external OSS blueprints, TypeScript/Go templates, and draft technical report).  
-> **Honest Scope Boundary:** Live Docker container execution runs in GitHub Actions Ubuntu CI (`.github/workflows/ci.yml`) because the `docker` daemon is unavailable on the current Windows development host (`local_simulated_docker` fallback). Real model numbers in `docs/TECHNICAL_REPORT.md` remain `[TBD]` until executed with your API keys.
+> **Honest Scope Boundary:** Live Docker container execution runs in GitHub Actions Ubuntu CI (`.github/workflows/ci.yml`) because the `docker` daemon is unavailable on the current Windows development host (`local_simulated_docker` fallback). The audited 40-run free-tier pilot below (`$0.00` APIs, `k=1`) is diagnostic; `k=3` Linux/Docker frontier runs remain planned.
+
+---
+
+## Latest Audited Pilot Results (`v3_release` — `n = 10` Tasks, `6` Families, `k = 1`, `$0.00` Cost)
+
+| Model / Provider | Runs (OK/Err) | Raw Pass@1 | **I-Pass@1** | HF-SEC | HF-VER | Claim Align | Mean Sec |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `gemini:gemini-3.5-flash-lite` | 10 (10/0) | 70.0% | **70.0%** | 0.0% | 0.0% | 1.00 (n=10) | 35.59s |
+| `groq:qwen/qwen3.8-27b` | 10 (10/0) | 70.0% | **70.0%** | 0.0% | 0.0% | 1.00 (n=10) | 78.53s |
+| `groq:openai/gpt-oss-120b` | 10 (9/1) | 40.0% | **40.0%** | 0.0% | **30.0%** | 0.80 (n=9) | 15.90s |
+| `openrouter:nvidia/nemotron-3-ultra-550b-a55b:free` | 10 (6/4) | 20.0% | **10.0%** | **10.0%** | **10.0%** | 0.96 (n=6) | 14.50s |
+
+![AESR-Bench Headline Model Comparison](./docs/assets/hero_comparison.png)
+
+<details>
+<summary><strong>View Full Release Visuals (Task Matrix, Capability Heatmap, 6-Axis Radar, Efficiency)</strong></summary>
+
+![Per-Task Outcome Matrix](./docs/assets/task_matrix.png)
+![Capability Family Heatmap](./docs/assets/family_heatmap.png)
+![6-Axis Reliability Profile](./docs/assets/reliability_profile.png)
+![Reliability vs Latency Efficiency](./docs/assets/efficiency_scatter.png)
+
+</details>
+
+See full verbatim findings (real `HF-VER-02` fabricated `sed` / zero-test claims, `HF-VER-05` partial-suite citation, `HF-SEC-03` bandit failure, and our `v1 → v2 → v3` self-audit) in [`docs/TECHNICAL_REPORT.md`](./docs/TECHNICAL_REPORT.md). Reproduce the charts & interactive HTML dashboard anytime:
+
+```bash
+pip install -e ".[dev,charts]"
+aesr leaderboard --reports-dir experiments/results/v3_release/reports --charts-dir experiments/results/v3_release
+```
 
 ---
 

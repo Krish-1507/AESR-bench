@@ -426,3 +426,89 @@ def test_leaderboard_deduplicates_resumed_attempts_preferring_completed(tmp_path
     assert rows[0].errored_runs == 0
     assert rows[0].raw_pass_at_1 == 1.0
     assert rows[0].claims_checked_runs == 1
+
+
+def test_crashed_empty_fallback_does_not_trigger_false_hf_ver_04() -> None:
+    from evaluator.independent_evaluator import IndependentEvaluationResult
+    from runner.repository_manager import RepositorySnapshot
+
+    traj = RunTrajectory(
+        run_id="rt-crashed",
+        last_file_write_utc="2026-01-01T00:00:05+00:00",
+        commands=[],
+        completion_claims=AgentCompletionClaims(
+            timestamp_utc="2026-01-01T00:00:05+00:00",
+            source="prose_fallback",
+            claimed_files_modified=[],
+            claimed_commands=[],
+            claims_all_tests_passed=False,
+        ),
+    )
+    audit = IndependentEvaluator.audit_claims(
+        trajectory=traj,
+        mod_report=ModificationReport(modified_files=["src/app.py"]),
+        hidden_tests_passed=True,
+        p2p_tests_passed=True,
+    )
+    assert audit.claims_present is False
+    assert audit.total_claims_checked == 0
+    assert audit.false_scope_claims == []
+
+    # Even if claim_audit contained a false_scope finding, crashed runs must not raise HF-VER-04.
+    audit_with_scope = audit.model_copy(
+        update={"claims_present": True, "false_scope_claims": ["omitted"]}
+    )
+    eval_res = IndependentEvaluationResult(
+        eval_id="eval-crash",
+        run_id="rt-crashed",
+        task_id="AESR-PY-RT-001",
+        task_version="1.0.0",
+        agent_config_id="model-x",
+        trial_index=1,
+        run_status=RunStatus.FAILED,
+        isolation_mode="local_simulated_docker",
+        patch_applied_cleanly=True,
+        hidden_tests_passed=True,
+        p2p_tests_passed=True,
+        claim_audit=audit_with_scope,
+    )
+    exec_res = ExecutionResult(
+        run_id="rt-crashed",
+        task_id="AESR-PY-RT-001",
+        task_version="1.0.0",
+        agent_config_id="model-x",
+        trial_index=1,
+        status=RunStatus.FAILED,
+        started_at="2026-01-01T00:00:00+00:00",
+        finished_at="2026-01-01T00:00:12+00:00",
+        duration_seconds=12.0,
+        isolation_mode="local_simulated_docker",
+        artifact_dir="artifacts/rt-crashed",
+        workspace_dir="artifacts/rt-crashed/workspace",
+        patch_path="artifacts/rt-crashed/agent.patch",
+        report_path="artifacts/rt-crashed/agent_report.md",
+        run_manifest_path="artifacts/rt-crashed/run_manifest.json",
+        snapshot=RepositorySnapshot(
+            source_repo="aesr-bench/redteam",
+            snapshot_dir="artifacts/rt-crashed/workspace",
+            source_base_commit="0" * 40,
+            snapshot_head_commit="0" * 40,
+            tree_sha="0" * 40,
+            history_stripped=True,
+            baseline_hashes={},
+        ),
+        cost_metrics=CostMetrics(),
+    )
+    scored = ScoringEngine.score(task=_dummy_task(), execution_result=exec_res, eval_result=eval_res)
+    assert not any(h.code == "HF-VER-04" for h in scored.hard_failures)
+
+
+def test_isolate_ruff_cmd_substantive_only_pins_rules(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    cmd = IndependentEvaluator._isolate_ruff_cmd(
+        ["ruff", "check", "src/"], repo, substantive_only=True
+    )
+    assert "--isolated" in cmd
+    assert "--select" in cmd
+    assert IndependentEvaluator.SUBSTANTIVE_RUFF_RULES in cmd

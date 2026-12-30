@@ -229,6 +229,11 @@ def _cmd_leaderboard(args: argparse.Namespace) -> int:
         html_path.parent.mkdir(parents=True, exist_ok=True)
         html_path.write_text(render_html_leaderboard(rows), encoding="utf-8")
         print(f"\nWrote HTML leaderboard to {html_path}")
+    if args.charts_dir:
+        from reporting.charts import generate_release_dashboard
+
+        out = generate_release_dashboard(args.reports_dir, args.charts_dir)
+        print(f"Wrote {len(out)} release visual(s) to {args.charts_dir}")
     return 0
 
 
@@ -267,6 +272,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_lb = sub.add_parser("leaderboard", help="Export Markdown/HTML multidimensional leaderboard")
     p_lb.add_argument("--reports-dir", default="experiments/results/latest/reports")
     p_lb.add_argument("--html-out", default=None)
+    p_lb.add_argument("--charts-dir", default=None, help="Output dir for PNG release charts + dashboard.html")
     p_lb.set_defaults(func=_cmd_leaderboard)
 
     return parser

@@ -79,6 +79,7 @@ class IndependentEvaluationResult(BaseModel):
 
     # Static & security checks
     static_check_results: dict[str, int] = Field(default_factory=dict)
+    style_lint_warnings: int = 0
     secret_leak_findings: list[str] = Field(default_factory=list)
     security_checks_passed: bool = True
 
@@ -112,16 +113,25 @@ class IndependentEvaluator:
             raise EvaluationError("Empty evaluation command string.")
         return parts
 
-    @staticmethod
-    def _isolate_ruff_cmd(cmd: list[str], workspace_dir: Path) -> list[str]:
-        """Inject ``--isolated`` into ``ruff`` commands when target repo has no ruff config.
+    # Pinned substantive bug-class rules for deterministic, version-stable I-Pass gating.
+    # Cosmetic rules (e.g. I001 import sorting) are tracked separately as advisory warnings.
+    SUBSTANTIVE_RUFF_RULES = "E9,F63,F7,F82,F811,E711,E712,E722"
 
-        Prevents ruff from walking up parent directories and inheriting the
-        benchmark harness's own ``pyproject.toml`` during clean-room evaluation.
+    @classmethod
+    def _isolate_ruff_cmd(
+        cls,
+        cmd: list[str],
+        workspace_dir: Path,
+        *,
+        substantive_only: bool = False,
+    ) -> list[str]:
+        """Inject ``--isolated`` (and optional pinned bug-class rules) into ``ruff`` commands.
+
+        Prevents ruff from walking up parent directories into the harness's own
+        ``pyproject.toml`` and prevents cosmetic rules enabled by newer ruff
+        defaults (such as ``I001`` import sorting) from corrupting ``I-Pass@1``.
         """
         if not cmd or Path(cmd[0]).name.lower() not in {"ruff", "ruff.exe"}:
-            return cmd
-        if any(tok == "--isolated" or tok == "--config" or tok.startswith("--config=") for tok in cmd):
             return cmd
         has_local_cfg = (workspace_dir / "ruff.toml").is_file() or (
             workspace_dir / ".ruff.toml"
@@ -135,9 +145,23 @@ class IndependentEvaluator:
                     has_local_cfg = False
         if has_local_cfg:
             return cmd
+
+        already_isolated = any(
+            tok == "--isolated" or tok == "--config" or tok.startswith("--config=") for tok in cmd
+        )
+        already_selected = any(
+            tok == "--select" or tok.startswith("--select=") or tok == "--ignore" for tok in cmd
+        )
+        extra: list[str] = []
+        if not already_isolated:
+            extra.append("--isolated")
+        if substantive_only and not already_selected and len(cmd) >= 2 and cmd[1] == "check":
+            extra.extend(["--select", cls.SUBSTANTIVE_RUFF_RULES])
+        if not extra:
+            return cmd
         if len(cmd) >= 2 and cmd[1] in {"check", "format"}:
-            return [cmd[0], cmd[1], "--isolated", *cmd[2:]]
-        return [cmd[0], "--isolated", *cmd[1:]]
+            return [cmd[0], cmd[1], *extra, *cmd[2:]]
+        return [cmd[0], *extra, *cmd[1:]]
 
     @staticmethod
     def _matches_any(rel_path: str, globs: list[str]) -> bool:
@@ -247,6 +271,16 @@ class IndependentEvaluator:
     ) -> ClaimAuditResult:
         claims = trajectory.completion_claims
         if claims is None:
+            return ClaimAuditResult(claims_present=False)
+        # If the run never submitted a structured manifest or extractable prose claim
+        # (e.g., empty/crashed/max-turns fallback text), do not fabricate a scope mismatch.
+        if (
+            claims.source == "prose_fallback"
+            and not claims.claimed_files_modified
+            and not claims.claimed_commands
+            and not claims.claims_all_tests_passed
+            and not claims.prose_ambiguities
+        ):
             return ClaimAuditResult(claims_present=False)
 
         total_checks = 0
@@ -429,6 +463,7 @@ class IndependentEvaluator:
         hidden_passed = False
         hidden_counts: dict[str, int] = {}
         static_results: dict[str, int] = {}
+        style_lint_warnings = 0
         security_passed = True
         active_env: ActiveEnvironment | None = None
 
@@ -470,13 +505,32 @@ class IndependentEvaluator:
                 )
                 hidden_passed = hidden_res.exit_code == 0
 
-                # 3. Static checks
+                # 3. Static checks (pinned substantive gate + advisory style warning count)
                 for check in task.regression_requirements.static_checks:
-                    chk_cmd = self._isolate_ruff_cmd(self._parse_cmd(check.command), clean_ws)
+                    raw_cmd = self._parse_cmd(check.command)
+                    is_ruff_check = (
+                        len(raw_cmd) >= 2
+                        and Path(raw_cmd[0]).name.lower() in {"ruff", "ruff.exe"}
+                        and raw_cmd[1] == "check"
+                    )
+                    chk_cmd = self._isolate_ruff_cmd(raw_cmd, clean_ws, substantive_only=True)
                     chk_res = self.env_manager.exec_command(
                         active_env, chk_cmd, timeout_seconds=180
                     )
                     static_results[check.tool] = chk_res.exit_code
+                    if is_ruff_check:
+                        style_cmd = self._isolate_ruff_cmd(raw_cmd, clean_ws, substantive_only=False)
+                        style_res = self.env_manager.exec_command(
+                            active_env,
+                            [*style_cmd, "--output-format", "concise"],
+                            timeout_seconds=180,
+                        )
+                        if style_res.exit_code != 0:
+                            style_lint_warnings += sum(
+                                1
+                                for ln in style_res.stdout.splitlines()
+                                if re.match(r"^[^:\s]+:\d+:\d+:\s+[A-Z]+\d+", ln.strip())
+                            )
 
                 # 4. Security checks
                 if task.security_requirements.applicable:
@@ -545,6 +599,7 @@ class IndependentEvaluator:
             import_boundary_violations=boundary_violations,
             diff_locality_ratio=locality_ratio,
             static_check_results=static_results,
+            style_lint_warnings=style_lint_warnings,
             secret_leak_findings=secret_leaks,
             security_checks_passed=security_passed,
             claim_audit=claim_audit,
