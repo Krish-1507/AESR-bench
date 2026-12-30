@@ -191,6 +191,7 @@ class ExecutionRunner:
         adapter: AgentAdapter,
         config: RunConfig,
         run_id: str | None = None,
+        instructions_override: str | None = None,
     ) -> ExecutionResult:
         rid = run_id or f"run-{uuid.uuid4().hex[:12]}"
         run_dir = self.artifacts_root / rid
@@ -294,7 +295,7 @@ class ExecutionRunner:
             context = AgentContext(
                 run_id=rid,
                 task_id=task.task_id,
-                task_instructions=task.task_instructions,
+                task_instructions=instructions_override or task.task_instructions,
                 explicit_constraints=task.explicit_constraints,
                 workspace_dir=workspace_dir,
                 timeout_seconds=config.timeout_seconds,

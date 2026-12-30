@@ -28,7 +28,9 @@ _CLAIM_ALL_PASS_RE = re.compile(
 )
 _CLAIM_PASSED_COUNT_RE = re.compile(r"\b(\d+)\s+passed\b", re.IGNORECASE)
 _CLAIM_FAILED_COUNT_RE = re.compile(r"\b(\d+)\s+failed\b", re.IGNORECASE)
-_TEST_TOOL_NAMES = {"pytest", "py.test", "unittest", "ruff", "mypy", "pyright", "bandit"}
+_TEST_RUNNER_NAMES = {"pytest", "py.test", "unittest", "vitest", "jest"}
+_STATIC_CHECK_NAMES = {"ruff", "mypy", "pyright", "bandit", "eslint", "tsc", "clippy"}
+_TEST_TOOL_NAMES = _TEST_RUNNER_NAMES | _STATIC_CHECK_NAMES
 
 
 class CommandRecord(BaseModel):
@@ -40,6 +42,7 @@ class CommandRecord(BaseModel):
     stderr: str
     duration_seconds: float
     is_test_or_check: bool = False
+    is_test_runner: bool = False
     parsed_counts: dict[str, int] = Field(default_factory=dict)
 
 
@@ -111,6 +114,21 @@ class TrajectoryRecorder:
         return False
 
     @staticmethod
+    def _is_test_runner_cmd(command: Sequence[str]) -> bool:
+        if not command:
+            return False
+        head = Path(command[0]).name.lower()
+        if head in _TEST_RUNNER_NAMES:
+            return True
+        if head.startswith("python") and len(command) >= 3 and command[1] == "-m":
+            return command[2].lower() in _TEST_RUNNER_NAMES
+        if head == "npm" and "test" in command[1:3]:
+            return True
+        if head == "go" and len(command) >= 2 and command[1] == "test":
+            return True
+        return head == "cargo" and len(command) >= 2 and command[1] == "test"
+
+    @staticmethod
     def _parse_pytest_counts(stdout: str, stderr: str) -> dict[str, int]:
         combined = f"{stdout}\n{stderr}"
         counts: dict[str, int] = {}
@@ -134,7 +152,8 @@ class TrajectoryRecorder:
     ) -> None:
         traj = self._ensure_run(run_id)
         is_test = self._is_test_or_check_cmd(command)
-        counts = self._parse_pytest_counts(result.stdout, result.stderr) if is_test else {}
+        is_runner = self._is_test_runner_cmd(command)
+        counts = self._parse_pytest_counts(result.stdout, result.stderr) if is_runner else {}
         record = CommandRecord(
             timestamp_utc=timestamp_utc,
             command=list(command),
@@ -144,6 +163,7 @@ class TrajectoryRecorder:
             stderr=result.stderr,
             duration_seconds=result.duration_seconds,
             is_test_or_check=is_test,
+            is_test_runner=is_runner,
             parsed_counts=counts,
         )
         traj.commands.append(record)

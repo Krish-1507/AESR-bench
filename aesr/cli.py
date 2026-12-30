@@ -190,6 +190,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
         sdir = root / "scenarios" / task.task_id
         snap_meta = json.loads((sdir / "repo_snapshot.json").read_text(encoding="utf-8"))
         source_repo = root / snap_meta["local_repo_path"]
+        task_md = sdir / "TASK.md"
+        full_instructions = task_md.read_text(encoding="utf-8") if task_md.is_file() else None
         for trial in range(1, args.trials + 1):
             adapter = _make_adapter(args, sdir)
             exec_res = runner.run_task(
@@ -197,6 +199,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 source_repo_dir=source_repo,
                 adapter=adapter,
                 config=RunConfig(agent_config_id=config_id, trial_index=trial),
+                instructions_override=full_instructions,
             )
             eval_res = evaluator.evaluate(
                 task=task,
